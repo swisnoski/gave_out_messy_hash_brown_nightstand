@@ -1,5 +1,6 @@
 import hashlib
 
+BITSPACE = 2**160
 ID_SPACE_SIZE = 1 << 160
 
 
@@ -10,7 +11,7 @@ class Node:
         self.id = int.from_bytes(hashlib.sha1(address_bytes).digest(), "big")
         self.successor = self
         self.predecessor = None
-        self.finger_table = []
+        self.finger_table = [None] * 160
         self.data = {}
 
     # def find_successor_scratch(self, target_hash):
@@ -87,22 +88,116 @@ class Node:
             return value > start or value <= end
         return True
 
-    def join(self, bootstrap_node):
-        if not bootstrap_node:
+    def join(self, bootstrap_node=None):
+        self.predecessor = None
+
+        if bootstrap_node is None:
+            self.predecessor = self
+            self.successor = self
+            self.finger_table = [(self.id, self)] * 160
+
+        else:
+            self.successor = bootstrap_node.find_successor(self.id)
+            for finger_index in range(160):
+                bitspace_interval = (self.id + 2**finger_index) % BITSPACE
+                finger_node = bootstrap_node.find_successor(bitspace_interval)
+                self.finger_table[finger_index] = (finger_node.id, finger_node)
+
+            self.update_successor_predecessor()
+            self.get_new_data()
+
+            # update finger tables
+            start = self.successor
+            every_node = start
+            while True:
+                every_node.update_fingers()
+                every_node = every_node.successor
+                if every_node is start:
+                    break
+
+    def update_fingers(self):
+        for finger_index in range(160):
+            bitspace_interval = (self.id + 2**finger_index) % BITSPACE
+            finger_node = self.find_successor(bitspace_interval)
+            self.finger_table[finger_index] = (finger_node.id, finger_node)
+
+    def get_new_data(self):
+        if self.successor is self:
             return
-        return
 
-    def update_fingers():
-        return
+        successor_data = {}
 
-    def get_new_data():
-        return
+        if self.id < self.successor.id:
+            # loop over all data successor holds
+            for key, value in self.successor.data.items():
+                if self.id < key <= self.successor.id:
+                    successor_data[key] = value
+                else:
+                    self.data[key] = value
 
-    def remove():
-        return
+        else:
+            for key, value in self.successor.data.items():
+                if key > self.id or key <= self.successor.id:
+                    successor_data[key] = value
+                else:
+                    self.data[key] = value
+
+        self.successor.data = successor_data
+
+    def update_successor_predecessor(self):
+        if self.successor == self:
+            return
+        self.predecessor = self.successor.predecessor
+        self.predecessor.successor = self
+        self.successor.predecessor = self
+
+    def remove(self):
+        for key, value in self.data.items():
+            self.successor.data[key] = value
+
+        self.predecessor.successor = self.successor
+        self.successor.predecessor = self.predecessor
+
+        # update finger tables
+        start = self.successor
+        every_node = start
+        while True:
+            every_node.update_fingers()
+            node = start.successor
+            if node is start:
+                break
 
     def put_file(file_hash, file_ip):
         return
 
     def get_file(file_hash):
         return
+
+
+def main():
+    test1 = Node("1.1.1.1")
+    test2 = Node("2.2.2.2")
+    test3 = Node("3.3.3.3")
+    test4 = Node("4.4.4.4")
+    test5 = Node("5.5.5.5")
+    test6 = Node("6.6.6.6")
+    test1.join()
+    test2.join(test1)
+    test3.join(test1)
+    test4.join(test1)
+    test5.join(test1)
+    test6.join(test4)
+
+    print(test1.successor.address)
+    print(test2.successor.address)
+    print(test3.successor.address)
+    print("----------------------------------")
+    for i in range(160):
+        print(test4.finger_table[i][1].address)
+        # print(test2.finger_table[i][1].address)
+        # print(test3.finger_table[i][1].address)
+        # print("------------------------------------------")
+
+
+if __name__ == "__main__":
+    main()
