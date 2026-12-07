@@ -163,8 +163,8 @@ class Node:
         every_node = start
         while True:
             every_node.update_fingers()
-            node = start.successor
-            if node is start:
+            every_node = every_node.successor
+            if every_node is start:
                 break
 
     def put_file(file_hash, file_ip):
@@ -197,7 +197,9 @@ def main():
         # print(test2.finger_table[i][1].address)
         # print(test3.finger_table[i][1].address)
         # print("------------------------------------------")
-
+    test2.remove()
+    for i in range(160):
+            print(test4.finger_table[i][1].address)
 
 if __name__ == "__main__":
     main()
